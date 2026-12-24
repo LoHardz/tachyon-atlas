@@ -34,6 +34,28 @@ A hora aparece no fuso `America/Sao_Paulo`. O painel compara a hora do Firebase 
 
 ## Publicar na internet
 
-O arquivo funciona em qualquer hospedagem de páginas estáticas. Pense antes de publicar: o endereço do banco fica visível no código da página. Com o banco aberto, todo visitante pode descobrir a localização do aparelho. Leia [Segurança e privacidade](seguranca.md).
+Publique só se precisar abrir o mapa em outro lugar. Antes, entenda o risco:
+
+> **Quem abrir a página consegue ver o endereço do banco e a localização do aparelho.** Mesmo com um endereço difícil de adivinhar, a página é pública. Para um teste, mostre uma posição que não revele sua casa e bloqueie o banco ao terminar. Para uso real, acrescente login antes de publicar.
+
+Uma opção sem custo é o GitHub Pages, que no plano gratuito exige um repositório público:
+
+1. Entre no [GitHub](https://github.com/) e [crie um repositório](https://github.com/new) **separado** para o seu painel, por exemplo `meu-painel`. Marque **Public**.
+2. Na página do repositório vazio, clique em **uploading an existing file**. Se ele já tiver arquivos, use **Add file → Upload files**.
+3. Envie o seu `index.html`, já com o endereço do banco, e clique em **Commit changes**.
+4. Abra **Settings → Pages**.
+5. Em **Source**, escolha **Deploy from a branch**.
+6. Em **Branch**, escolha `main` e a pasta `/ (root)`. Clique em **Save**.
+7. Espere até 10 minutos e abra o endereço mostrado nessa página:
+
+   ```text
+   https://SEU-USUARIO.github.io/meu-painel/
+   ```
+
+Para tirar do ar, abra **Settings → Pages** e cancele a publicação, ou apague o repositório. Em seguida, bloqueie as regras do banco.
+
+Referência: [guia do GitHub Pages](https://docs.github.com/en/pages/quickstart).
 
 O mapa usa [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) e [OpenFreeMap](https://openfreemap.org/).
+
+Próximo passo: [celular](celular.md).

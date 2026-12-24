@@ -18,7 +18,7 @@ Se você montar o projeto, estes resultados ajudam muito. Anote a versão do pac
 ### Elétrica e sensor
 
 - [ ] Sem curtos nem polaridade invertida
-- [ ] Buck estável em 5 V durante a transmissão
+- [ ] Conversor estável em 5 V e sem superaquecer durante a transmissão
 - [ ] Chave desligada: GPIO34 em nível alto
 - [ ] Chave ligada: LED aceso e GPIO34 em nível baixo
 - [ ] Pulso menor que 100 ms é ignorado

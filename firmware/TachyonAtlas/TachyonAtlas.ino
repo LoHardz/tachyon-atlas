@@ -39,7 +39,7 @@ BluetoothSerial SerialBT;
 #endif
 
 // ===== CONFIGURACAO =====
-const char* APN = "timbrasil.br"; // TIM. Ajuste se trocar de operadora.
+const char* APN = "APN_DA_OPERADORA"; // ALTERAR para a APN do seu chip
 const char* TELEFONE = "+55DDDNUMERO"; // ALTERAR para o celular real
 const char* FIREBASE_URL =
   "https://SEU-PROJETO-default-rtdb.firebaseio.com/gps.json"

@@ -25,7 +25,7 @@ Nenhuma biblioteca extra é necessária. `BluetoothSerial` já vem no pacote do 
 No GitHub, clique em **Code → Download ZIP** e descompacte. Abra `firmware/TachyonAtlas/TachyonAtlas.ino` e ajuste:
 
 ```cpp
-const char* APN = "timbrasil.br";
+const char* APN = "APN_DA_OPERADORA";
 const char* TELEFONE = "+55DDDNUMERO";
 const char* FIREBASE_URL =
   "https://SEU-PROJETO-default-rtdb.firebaseio.com/gps.json"
@@ -33,7 +33,7 @@ const char* FIREBASE_URL =
 ```
 
 - **`TELEFONE`**: número que recebe os SMS, com `+55`, DDD e número, sem espaços ou traços. Enquanto estiver com o texto de exemplo, o programa não envia SMS.
-- **`APN`**: o valor que vem no código é da TIM. Para outra operadora, confirme a APN com ela.
+- **`APN`**: endereço de acesso à internet da operadora do chip. O [guia do celular](celular.md) mostra como descobrir.
 - **`FIREBASE_URL`**: endereço do seu banco, conforme o [guia do Firebase](firebase.md).
 
 ### Outros ajustes

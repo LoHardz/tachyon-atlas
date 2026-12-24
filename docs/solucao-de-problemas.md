@@ -13,7 +13,7 @@ Mensagem: `[ERRO] SIM7600 nao respondeu AT`
 
 ## O ESP32 reinicia sozinho
 
-A causa mais provável é queda de tensão nos picos do modem. Use um buck com mais folga de corrente e fios mais curtos ou grossos.
+A causa mais provável é queda de tensão nos picos do modem. Use um conversor buck com mais folga de corrente e fios mais curtos ou grossos. Se o seu conversor for um regulador linear, veja se ele está quente demais: ao superaquecer, ele pode cortar a saída. Veja [qual conversor usar](conexoes.md#qual-conversor-de-5-v-usar).
 
 ## Não conecta ao 4G
 
@@ -21,7 +21,7 @@ A causa mais provável é queda de tensão nos picos do modem. Use um buck com m
 |---|---|
 | `Aguardando registro na operadora...` | Antena LTE, cobertura, chip ativo e PIN desativado |
 | `Erro configurando APN` | APN escrita corretamente |
-| `SEM IP / SEM DADOS` | Plano de dados e APN da operadora |
+| `SEM IP / SEM DADOS` | Plano de dados e APN. Confira se você trocou o texto `APN_DA_OPERADORA` |
 
 ## O 4G caiu e não voltou
 

@@ -4,10 +4,14 @@ O Firebase Realtime Database guarda a última leitura do aparelho. O ESP32 escre
 
 ## Criar o banco
 
-1. Entre no [console do Firebase](https://console.firebase.google.com/) com uma conta Google e crie um projeto.
-2. No menu do projeto, abra **Realtime Database** e crie um banco.
-3. Escolha iniciar no modo **bloqueado**.
-4. Copie o endereço que aparece no topo da página do banco.
+1. Entre no [console do Firebase](https://console.firebase.google.com/) com uma conta Google.
+2. Crie um projeto e escolha um nome. O nome pode aparecer no endereço do banco, então **não use seu nome, telefone ou placa do carro**. O Google Analytics não é necessário.
+3. No menu, abra **Databases & Storage → Realtime Database**. Em português, os nomes podem aparecer traduzidos. Não escolha **Firestore**, que é outro produto.
+4. Clique em **Create database** (Criar banco de dados).
+5. Escolha a localização do banco e o modo **bloqueado** (*locked mode*). O modo de teste deixa todo o banco aberto.
+6. Conclua e copie o endereço que aparece na página do banco.
+
+Não é preciso registrar um aplicativo nem baixar arquivos de chave: o firmware e o site usam só esse endereço.
 
 O endereço costuma ter um destes formatos. Copie o seu exatamente como aparece:
 
@@ -54,6 +58,18 @@ Para um teste curto de bancada, você pode abrir somente o caminho `/gps`, na ab
 ```
 
 **Com essas regras, qualquer pessoa que souber o endereço pode ver a localização e alterar os dados.** Use apenas em teste e bloqueie de novo ao terminar, trocando os dois `true` por `false`. Para uso real, é preciso acrescentar autenticação ao projeto. Veja [Segurança e privacidade](seguranca.md).
+
+Depois de colar as regras, clique em **Publicar**.
+
+## Conferir se funcionou
+
+1. Com o ESP32 ligado e conectado, envie `FIREBASE` no Monitor Serial.
+2. Espere a mensagem `[FIREBASE] HTTP 200 | ATUALIZADO`.
+3. No console, abra a aba **Dados** (*Data*). O item `gps` deve aparecer com os campos da tabela abaixo.
+
+Se aparecer 401 ou 403, revise as regras. Outros erros estão em [Solução de problemas](solucao-de-problemas.md).
+
+Referência: [documentação do Realtime Database](https://firebase.google.com/docs/database/rest/start).
 
 ## Dados enviados
 

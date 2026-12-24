@@ -27,7 +27,8 @@ Siga os guias nesta ordem:
 | 2 | [Firebase](docs/firebase.md) | Criar o banco de dados que recebe a posição |
 | 3 | [ESP32](docs/esp32.md) | Configurar e gravar o programa na placa |
 | 4 | [SIM7600 (GSM, 4G e GPS)](docs/sim7600.md) | Preparar o chip e testar sinal, SMS e GPS |
-| 5 | [Site com mapa](docs/site.md) | Abrir o painel e ver a posição |
+| 5 | [Site com mapa](docs/site.md) | Abrir o painel e, se quiser, publicar na internet |
+| 6 | [Celular](docs/celular.md) | Receber os SMS, abrir o mapa e usar o Bluetooth |
 
 Para entender ou resolver algo:
 
@@ -70,7 +71,7 @@ O código vem com valores de exemplo. Troque estes três pelos seus:
 | Valor | Onde fica |
 |---|---|
 | `TELEFONE` | firmware |
-| `APN` (já vem com a da TIM) | firmware |
+| `APN` da operadora | firmware |
 | Endereço do Firebase | firmware **e** site |
 
 **Não publique sua cópia com o telefone e o endereço do banco preenchidos.** Quem tiver o endereço de um banco aberto consegue ver onde o aparelho está. Veja [Segurança e privacidade](docs/seguranca.md).

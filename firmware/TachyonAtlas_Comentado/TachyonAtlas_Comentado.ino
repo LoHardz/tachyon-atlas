@@ -102,8 +102,8 @@ BluetoothSerial SerialBT;
 #endif
 
 // ===== CONFIGURACAO =====
-// [EXPLICAÇÃO] AJUSTE DE OPERADORA: APN de dados móveis da TIM. Para outra operadora, consulte a APN correta.
-const char* APN = "timbrasil.br"; // TIM. Ajuste se trocar de operadora.
+// [EXPLICAÇÃO] AJUSTE OBRIGATÓRIO: APN de dados móveis. Consulte a APN correta com a operadora do seu chip.
+const char* APN = "APN_DA_OPERADORA"; // ALTERAR para a APN do seu chip
 // [EXPLICAÇÃO] AJUSTE OBRIGATÓRIO: telefone com +55, DDD e número; não deixe o texto DDDNUMERO.
 const char* TELEFONE = "+55DDDNUMERO"; // ALTERAR para o celular real
 // [EXPLICAÇÃO] Esta constante identifica a API REST do Realtime Database; o texto é concatenado nas duas linhas seguintes.

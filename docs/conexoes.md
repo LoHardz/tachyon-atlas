@@ -17,13 +17,23 @@ O desenho é um diagrama de referência, não o arquivo de fabricação da placa
 | Chip (SIM) com dados e SMS | 1 | Acesso à operadora |
 | Optoacoplador PC817 | 1 | Lê o sinal de 12 V sem levar 12 V ao ESP32 |
 | Fonte de bancada de 12 V | 1 | Alimentação |
-| Conversor buck de 12 V para 5 V | 1 | Alimenta o ESP32 e o SIM7600 |
+| Conversor de 12 V para 5 V | 1 | Alimenta o ESP32 e o SIM7600. Veja [qual escolher](#qual-conversor-de-5-v-usar) |
 | Chave liga/desliga | 1 | Simula o equipamento de 12 V |
 | LED vermelho comum | 1 | Mostra que o sinal está ligado |
 | Resistor de 2,2 kΩ | 1 | Limita a corrente do LED e do PC817 |
 | Resistor de 10 kΩ | 1 | Pull-up do GPIO34 |
 
-O buck precisa aguentar os picos de corrente do modem, não só o consumo médio. O valor exato depende da sua breakout, então consulte o manual dela.
+### Qual conversor de 5 V usar
+
+O recomendado é um **conversor buck** (chaveado), como nos diagramas.
+
+O protótipo original usou um regulador linear comum, cujo modelo ainda será informado aqui. Ele pode funcionar em testes, mas transforma em calor toda a diferença entre 12 V e 5 V. Com 0,5 A, são 3,5 W de calor. Com 1 A, são 7 W. Sem dissipador adequado, ele esquenta muito e pode desligar.
+
+A corrente também importa. O fabricante do SIM7600G-H pede que a alimentação do módulo suporte **picos acima de 2 A**. Quanto disso chega à entrada de 5 V depende da breakout, então consulte o manual dela e deixe folga. Se a tensão cair durante a transmissão, o modem ou o ESP32 pode reiniciar.
+
+Referência: [SIM7600G-H Hardware Design, SIMCom](https://files.waveshare.com/upload/e/e6/SIM7600G_SIM7600G-H_Hardware_Design_V1.00.pdf).
+
+Nas tabelas abaixo, "conversor" vale para os dois tipos.
 
 ## 1. Alimentação
 
@@ -31,11 +41,11 @@ Faça esta parte com tudo desligado.
 
 | De | Para |
 |---|---|
-| Fonte 12 V (+) | Entrada (+) do buck |
-| Fonte 12 V (GND) | Entrada (−) do buck |
-| Saída 5 V do buck | Pino `VIN` ou `5V` do ESP32 DevKit |
-| Saída 5 V do buck | Pino `V` da breakout SIM7600 |
-| GND do buck | GND do ESP32 **e** `G` da breakout |
+| Fonte 12 V (+) | Entrada (+) do conversor |
+| Fonte 12 V (GND) | GND do conversor |
+| Saída 5 V do conversor | Pino `VIN` ou `5V` do ESP32 DevKit |
+| Saída 5 V do conversor | Pino `V` da breakout SIM7600 |
+| GND do conversor | GND do ESP32 **e** `G` da breakout |
 
 Dois cuidados evitam queimar peças:
 
@@ -54,7 +64,7 @@ Dois cuidados evitam queimar peças:
 
 Os fios são cruzados: o `T` de um lado vai no `RX` do outro.
 
-Confirme também que a sua breakout usa **3,3 V nos pinos `T` e `R`**. O chip SIM7600 trabalha com um nível menor, e quem faz a adaptação é a breakout.
+Confirme também que a sua breakout usa **3,3 V nos pinos `T` e `R`**. O chip SIM7600 trabalha com 1,8 V, e quem faz a adaptação é a breakout.
 
 Algumas breakouts ligam o modem sozinhas. Outras exigem um pulso no `K`. Se o modem não responder, veja o manual da sua placa.
 
@@ -88,7 +98,7 @@ PC817 pino 3 → GND do ESP32
 
 O resistor de 10 kΩ é obrigatório. O GPIO34 não tem pull-up interno e, sem o resistor, a leitura fica aleatória.
 
-Como o buck comum compartilha o GND, este circuito protege o pino contra os 12 V, mas não isola totalmente os dois lados.
+Como o conversor compartilha o GND, este circuito protege o pino contra os 12 V, mas não isola totalmente os dois lados.
 
 ### O que você deve medir
 
@@ -102,7 +112,7 @@ A lógica é invertida: pino em nível baixo significa que há 12 V na entrada. 
 ## 4. Conferência antes de ligar
 
 - [ ] Não há curto entre 12 V, 5 V, 3V3 e GND.
-- [ ] O buck está entregando 5 V, medido antes de ligar as placas.
+- [ ] O conversor está entregando 5 V, medido antes de ligar as placas.
 - [ ] Todos os GNDs estão unidos.
 - [ ] `T` está no GPIO16 e `R` no GPIO17.
 - [ ] O LED e o PC817 estão na posição certa.
