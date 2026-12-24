@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+TACHYON ATLAS | SITE HTML | VERSAO DIDATICA COMENTADA
+================================================================================
+BASE FIEL: TachyonAtlas_Site.html, utilizada no dossie tecnico de 02/11/2026.
+As linhas executaveis do HTML, do CSS e do JavaScript originais foram mantidas.
+Este material adiciona explicacoes e trechos OPCIONAIS DESATIVADOS.
+
+PONTOS RAPIDOS PARA PERSONALIZAR:
+  1) <title>                        -> titulo na aba.
+  2) .brand e .subtitle            -> marca e subtitulo.
+  3) :root                         -> cores principais.
+  4) .panel                        -> largura/posicao do painel.
+  5) FIREBASE                      -> URL /gps.json, igual ao firmware.
+  6) POSICAO_INICIAL               -> mapa antes de receber coordenadas.
+  7) OFFLINE_APOS_MS               -> prazo para pintar o status de offline.
+  8) maplibregl.Map / zoom         -> estilo e aproximacao inicial.
+  9) setInterval(buscar, 3000)     -> frequencia de consulta do SITE.
+ 10) Blocos OPCIONAL 2o PC817      -> exemplo para segundo sensor.
+
+IMPORTANTE:
+  O SITE APENAS CONSULTA /gps.json; NAO envia SMS nem comandos ao modulo.
+  Se ligar segundo opto, publique opto2_ligado no JSON do ESP32 ANTES de
+  ativar as linhas de visualizacao opcionais mostradas aqui.
+  Nao coloque credenciais administrativas nem segredos em JavaScript publico.
+================================================================================
+-->
+
+<!-- [EXPLICAÇÃO] Define português do Brasil como idioma principal da interface. -->
+<html lang="pt-BR">
+<!-- [EXPLICAÇÃO] Cabeçalho: configuração da página e links para recursos externos. -->
+<head>
+  <!-- [EXPLICAÇÃO] Utiliza UTF-8 para exibir acentuação e símbolos corretamente. -->
+  <meta charset="UTF-8">
+  <!-- [EXPLICAÇÃO] Permite adaptação da tela a celulares e tablets. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- [EXPLICAÇÃO] Define cor da barra do navegador nos dispositivos compatíveis. -->
+  <meta name="theme-color" content="#101828">
+  <!-- [EXPLICAÇÃO] AJUSTE DE TÍTULO: aparece na aba do navegador. -->
+  <title>Tachyon Atlas | Rastreamento ao vivo</title>
+  <!-- [EXPLICAÇÃO] Carrega o CSS do MapLibre, necessário para os controles do mapa. -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <!-- [EXPLICAÇÃO] Começo do CSS, responsável apenas pela aparência do site. -->
+  <style>
+    /* [EXPLICAÇÃO] Variáveis globais de cores para facilitar personalização visual. */
+    :root {
+      /* [EXPLICAÇÃO] AJUSTE CORES: texto, secundária, borda e verde da interface. */
+      --ink:#182230; --muted:#697586; --line:#e8ebef; --green:#16a34a;
+      /* [EXPLICAÇÃO] AJUSTE CORES: amarelo, vermelho e fundo. */
+      --yellow:#e59a10; --red:#dc3545; --bg:#f8fafc;
+    }
+    * { box-sizing:border-box; }
+    /* [EXPLICAÇÃO] Estiliza corpo e fonte básica ocupando toda altura da janela. */
+    html, body { height:100%; margin:0; font-family:Inter,Arial,Helvetica,sans-serif; color:var(--ink); }
+    /* [EXPLICAÇÃO] O mapa ocupa a tela toda, sob o painel flutuante. */
+    #map { position:fixed; inset:0; background:#e6ebed; }
+    /* [EXPLICAÇÃO] Começa o estilo do painel principal de telemetria. */
+    .panel {
+      /* [EXPLICAÇÃO] Posiciona o painel no canto superior esquerdo, acima do mapa. */
+      position:absolute; top:20px; left:20px; z-index:5;
+      /* [EXPLICAÇÃO] AJUSTE DE TAMANHO: largura de 350 px e altura máxima para permitir rolagem. */
+      width:350px; max-height:calc(100dvh - 40px); overflow-y:auto;
+      /* [EXPLICAÇÃO] Define espaçamento e fundo translúcido do painel. */
+      padding:20px 20px 16px; background:rgba(255,255,255,.97);
+      /* [EXPLICAÇÃO] Aplica borda fina e cantos arredondados. */
+      border:1px solid rgba(255,255,255,.9); border-radius:18px;
+      /* [EXPLICAÇÃO] Aplica sombra para separar o painel do mapa. */
+      box-shadow:0 14px 50px rgba(20,30,45,.23);
+      /* [EXPLICAÇÃO] Desfoque do mapa atrás do painel, se suportado. */
+      backdrop-filter:blur(12px);
+    }
+    /* [EXPLICAÇÃO] Cabeçalho horizontal com marca e identificação PCB V1. */
+    .topbar { display:flex; justify-content:space-between; gap:10px; align-items:start; }
+    /* [EXPLICAÇÃO] AJUSTE VISUAL: tamanho e peso do título Tachyon Atlas. */
+    .brand { font-weight:850; font-size:26px; line-height:1.1; letter-spacing:-.9px; }
+    /* [EXPLICAÇÃO] Aparência do subtítulo by Tachyon Systems. */
+    .subtitle { margin-top:4px; font-size:12px; color:#596579; }
+    /* [EXPLICAÇÃO] Estilo da pequena identificação de versão da PCB. */
+    .tag { background:#e9edf5; border-radius:7px; font-size:10px; font-weight:800; letter-spacing:.04em; padding:6px 8px; color:#344054; }
+    /* [EXPLICAÇÃO] Organiza indicador principal e LED de status. */
+    .main-status { margin-top:19px; display:flex; align-items:center; gap:9px; font-size:15px; font-weight:750; }
+    /* [EXPLICAÇÃO] Forma o LED circular que muda de cor conforme estado do dispositivo. */
+    .dot { width:11px; height:11px; display:inline-block; flex:0 0 11px; border-radius:50%; background:#c1c7ce; box-shadow:0 0 0 4px #e9edf0; }
+    /* [EXPLICAÇÃO] Quando online, pinta texto com a cor verde do tema. */
+    .main-status.online { color:var(--green); }
+    /* [EXPLICAÇÃO] LED verde quando há telemetria recente e GNSS válido. */
+    .main-status.online .dot { background:#22c55e; box-shadow:0 0 0 4px #dcfce7; }
+    /* [EXPLICAÇÃO] Estado intermediário para dispositivo online sem fix GNSS. */
+    .main-status.semgps { color:#a96e00; }
+    /* [EXPLICAÇÃO] LED amarelo quando há telemetria sem posição GNSS nova. */
+    .main-status.semgps .dot { background:var(--yellow); box-shadow:0 0 0 4px #fff3d1; }
+    /* [EXPLICAÇÃO] Estado offline com texto vermelho. */
+    .main-status.offline { color:var(--red); }
+    /* [EXPLICAÇÃO] LED vermelho quando não há telemetria recente. */
+    .main-status.offline .dot { background:var(--red); box-shadow:0 0 0 4px #ffe4e6; }
+    /* [EXPLICAÇÃO] Mensagem explicativa sob o status online/offline. */
+    .status-hint { font-size:11px; color:var(--muted); margin-top:6px; line-height:1.4; }
+    /* [EXPLICAÇÃO] Formata os títulos de seção do painel como LOCALIZAÇÃO, GNSS e REDE. */
+    h2 { margin:18px 0 9px; padding-top:14px; border-top:1px solid var(--line); font-size:10px; font-weight:850; letter-spacing:.11em; text-transform:uppercase; color:#8993a3; }
+    /* [EXPLICAÇÃO] Organiza cada indicador em rótulo à esquerda e valor à direita. */
+    .row { display:flex; justify-content:space-between; gap:14px; align-items:baseline; margin:9px 0; font-size:13px; }
+    /* [EXPLICAÇÃO] Estilo do nome de cada indicador. */
+    .row span:first-child { color:#4b586a; }
+    /* [EXPLICAÇÃO] Estilo dos valores numéricos para alinhamento e quebra de texto. */
+    .row strong { text-align:right; font-weight:750; word-break:break-word; }
+    /* [EXPLICAÇÃO] Destaca a velocidade com tamanho e cor diferenciados. */
+    .emph { font-size:20px; letter-spacing:-.5px; color:#db9815; }
+    /* [EXPLICAÇÃO] Classe de cor verde aplicada pelo JavaScript. */
+    .green { color:var(--green) !important; }
+    /* [EXPLICAÇÃO] Classe de cor âmbar/laranja para avisos intermediários. */
+    .amber { color:#be7c00 !important; }
+    /* [EXPLICAÇÃO] Classe de cor vermelha para alertas e estados ruins. */
+    .red { color:var(--red) !important; }
+    /* [EXPLICAÇÃO] Caixa visual que contém o sensor de 12 V simulado pelo PC817. */
+    .sensor-card { display:flex; gap:11px; align-items:center; padding:13px 12px; background:#f1f5f9; border:1px solid #e4eaf0; border-radius:12px; margin:12px 0 0; }
+    /* [EXPLICAÇÃO] Ícone de lâmpada ao lado do estado do sensor. */
+    .sensor-icon { width:34px; height:34px; display:flex; flex:0 0 34px; align-items:center; justify-content:center; border-radius:10px; background:#e4e9f1; font-size:18px; }
+    /* [EXPLICAÇÃO] Legenda descritiva da entrada da PCB. */
+    .sensor-caption { font-size:11px; color:#728097; }
+    /* [EXPLICAÇÃO] Estilo do texto LIGADA / DESLIGADA. */
+    .sensor-state { margin-top:2px; font-weight:800; font-size:14px; }
+    /* [EXPLICAÇÃO] Estilo base de botões. */
+    .button { display:block; text-align:center; width:100%; border:0; border-radius:11px; padding:12px; font:750 13px Arial, sans-serif; cursor:pointer; text-decoration:none; }
+    /* [EXPLICAÇÃO] Botão escuro que abre a localização no Google Maps. */
+    .maps-button { background:#111827; color:white; margin-top:18px; }
+    /* [EXPLICAÇÃO] Realce visual quando se passa o mouse. */
+    .maps-button:hover { background:#334155; }
+    /* [EXPLICAÇÃO] Desativa o botão enquanto não há coordenada válida. */
+    .maps-button.disabled { background:#9ca3af; pointer-events:none; }
+    /* [EXPLICAÇÃO] Rodapé do painel, apenas informativo. */
+    .foot { text-align:center; color:#98a2b3; font-size:10px; margin-top:12px; }
+    /* [EXPLICAÇÃO] Posiciona botão de centralização do mapa. */
+    .map-actions { position:absolute; z-index:3; right:18px; bottom:34px; }
+    /* [EXPLICAÇÃO] Estiliza botão flutuante de centralização. */
+    .map-actions button { border:0; background:#fff; color:#202a38; cursor:pointer; font-size:13px; font-weight:700; border-radius:10px; padding:11px 13px; box-shadow:0 4px 18px rgba(20,30,45,.2); }
+    /* [EXPLICAÇÃO] Começa as regras especiais para telas com menos de 600 px. */
+    @media (max-width:600px) {
+      /* [EXPLICAÇÃO] Encurta o painel em dispositivos móveis, deixando espaço para ver o mapa. */
+      .panel { top:10px; left:10px; width:min(345px,calc(100% - 20px)); max-height:min(67dvh,610px); padding:15px; border-radius:15px; }
+      /* [EXPLICAÇÃO] Reduz o tamanho do título no celular. */
+      .brand { font-size:22px; }
+      /* [EXPLICAÇÃO] Reposiciona a ação de centralizar no celular. */
+      .map-actions { bottom:28px; right:12px; }
+    }
+  </style>
+</head>
+<!-- [EXPLICAÇÃO] Elemento estrutural da página, interpretado pelo navegador. -->
+<body>
+<!-- [EXPLICAÇÃO] Elemento visual utilizado pelo painel ou pelo mapa. -->
+<div id="map" aria-label="Mapa da localização Tachyon Atlas"></div>
+
+<!-- [EXPLICAÇÃO] Link ou botão que direciona o visitante para outro endereço. -->
+<aside class="panel" aria-label="Dados de rastreamento">
+  <!-- [EXPLICAÇÃO] Painel de informações sobreposto ao mapa. -->
+  <div class="topbar">
+    <!-- [EXPLICAÇÃO] Marca da empresa. AJUSTE NOMES aqui se a apresentação mudar. -->
+    <div><div class="brand">Tachyon Atlas</div><div class="subtitle">by Tachyon Systems</div></div>
+    <!-- [EXPLICAÇÃO] Selo de versão. AJUSTE VERSÃO aqui quando fizer nova revisão da PCB. -->
+    <span class="tag">PCB • V1</span>
+  </div>
+
+  <!-- [EXPLICAÇÃO] Caixa e texto do status geral; JavaScript altera classes e texto. -->
+  <div class="main-status offline" id="statusBox" role="status"><span class="dot"></span><span id="statusText">Aguardando dados</span></div>
+  <!-- [EXPLICAÇÃO] Mensagem de diagnóstico online/offline do dispositivo. -->
+  <div class="status-hint" id="statusHint">Conectando ao Firebase...</div>
+
+  <!-- [EXPLICAÇÃO] Cabeçalho da seção de localização. -->
+  <h2>Localização</h2>
+  <!-- [EXPLICAÇÃO] A velocidade vinda de velocidade_kmh será inserida no id vel. -->
+  <div class="row"><span>Velocidade</span><strong class="emph"><span id="vel">--</span> km/h</strong></div>
+  <!-- [EXPLICAÇÃO] A altitude vinda de altitude será inserida no id altitude. -->
+  <div class="row"><span>Altitude</span><strong id="altitude">--</strong></div>
+  <!-- [EXPLICAÇÃO] A latitude decimal será mostrada no elemento id lat. -->
+  <div class="row"><span>Latitude</span><strong id="lat">--</strong></div>
+  <!-- [EXPLICAÇÃO] A longitude decimal será mostrada no elemento id lng. -->
+  <div class="row"><span>Longitude</span><strong id="lng">--</strong></div>
+  <!-- [EXPLICAÇÃO] Diz se a posição é atual (fix) ou última conhecida. -->
+  <div class="row"><span>Posição</span><strong id="origemPos">--</strong></div>
+
+  <!-- [EXPLICAÇÃO] Título da área GNSS fornecida pelo SIM7600. -->
+  <h2>GNSS integrado do SIM7600</h2>
+  <!-- [EXPLICAÇÃO] Indicador de FIX / SEM FIX. -->
+  <div class="row"><span>Fix</span><strong id="fix">--</strong></div>
+  <!-- [EXPLICAÇÃO] Total de satélites informado pelo firmware. -->
+  <div class="row"><span>Satélites</span><strong id="sats">--</strong></div>
+  <!-- [EXPLICAÇÃO] Contadores por constelação GPS, GLONASS e BeiDou. -->
+  <div class="row"><span>GPS / GLONASS / BeiDou</span><strong id="constelacoes">--</strong></div>
+  <!-- [EXPLICAÇÃO] Qualidade geométrica HDOP, quando disponível. -->
+  <div class="row"><span>HDOP</span><strong id="hdop">--</strong></div>
+
+  <!-- [EXPLICAÇÃO] Título da área de rede celular. -->
+  <h2>Rede celular</h2>
+  <!-- [EXPLICAÇÃO] Indica se o campo internet_4g informado pelo ESP32 está true/false. -->
+  <div class="row"><span>Internet 4G</span><strong id="internet">--</strong></div>
+  <!-- [EXPLICAÇÃO] Apresenta classificação de sinal e valor aproximado em dBm. -->
+  <div class="row"><span>Sinal LTE</span><strong id="sinal">--</strong></div>
+  <!-- [EXPLICAÇÃO] Mostra o CSQ original, de 0 a 31, ou -- quando 99. -->
+  <div class="row"><span>CSQ</span><strong id="csq">--</strong></div>
+
+  <!-- [EXPLICAÇÃO] Título da seção para entrada 12 V monitorada pelo PC817. -->
+  <h2>Entrada da PCB</h2>
+  <!-- [EXPLICAÇÃO] Caixa visual do sensor. -->
+  <div class="sensor-card">
+    <!-- [EXPLICAÇÃO] Símbolo de lâmpada, apenas representação gráfica da bancada. -->
+    <div class="sensor-icon">💡</div>
+    <!-- [EXPLICAÇÃO] AJUSTE RÓTULO: descreve lanterna/PC817/GPIO34; id sensor recebe o estado ao vivo. -->
+    <div><div class="sensor-caption">Lanterna de teste | PC817 • GPIO34</div><div id="sensor" class="sensor-state">Sem leitura</div></div>
+  </div>
+
+  <!-- ===== OPCIONAL 2o PC817 | PASSO 1: nova linha do painel =====
+  Para ativar: remova os marcadores de comentario HTML desta linha,
+  e publique "opto2_ligado" no JSON do ESP32 antes de testar.
+  <div class="row"><span>Segundo PC817 • GPIO35</span><strong id="sensor2">--</strong></div>
+  -->
+
+  <!-- [EXPLICAÇÃO] Último estado de SMS publicado pelo firmware: AGUARDANDO, ENVIADO etc. -->
+  <div class="row"><span>SMS automático</span><strong id="sms">--</strong></div>
+  <!-- [EXPLICAÇÃO] Data/hora em que o Firebase recebeu a última atualização válida. -->
+  <div class="row"><span>Última atualização</span><strong id="ultima">--</strong></div>
+
+  <!-- [EXPLICAÇÃO] Link Google Maps: permanece desabilitado até o site receber posição válida. -->
+  <a id="mapsButton" class="button maps-button disabled" href="#" target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>
+  <!-- [EXPLICAÇÃO] Rodapé: explica o intervalo de consulta da interface, não o de envio do ESP32. -->
+  <div class="foot">Dados recebidos do Firebase em intervalos de 3 s</div>
+</aside>
+
+<!-- [EXPLICAÇÃO] Botão local que reposiciona o mapa no último ponto, sem comandar o ESP32. -->
+<div class="map-actions"><button id="centralizar" type="button">◎ Centralizar no veículo</button></div>
+
+<!-- [EXPLICAÇÃO] Carrega a biblioteca MapLibre GL usada para desenhar o mapa e o marcador. -->
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<!-- [EXPLICAÇÃO] Início do JavaScript: consultas Firebase, estado e interação com o mapa. -->
+<script>
+  // Mesma base usada pelo ESP32. Não precisa de SDK nem chave no HTML.
+  // [EXPLICAÇÃO] AJUSTE OBRIGATÓRIO SE MUDAR O BANCO: caminho /gps.json, igual ao do ESP32.
+  const FIREBASE = 'https://SEU-PROJETO-default-rtdb.firebaseio.com/gps.json';
+  // [EXPLICAÇÃO] AJUSTE POSIÇÃO INICIAL: [longitude, latitude], usada antes de chegar telemetria real.
+  const POSICAO_INICIAL = [-46.633300, -23.550500]; // [longitude, latitude] (centro de São Paulo, só exemplo)
+  // [EXPLICAÇÃO] AJUSTE PRAZO OFFLINE: 45000 ms (45 s) sem nova telemetria do dispositivo.
+  const OFFLINE_APOS_MS = 45000;  // aguarda até 45 s sem atualização
+  // [EXPLICAÇÃO] Atalho que busca elementos HTML por id, usado no restante do código.
+  const $ = id => document.getElementById(id);
+
+  // [EXPLICAÇÃO] Cria o mapa do MapLibre dentro da div com id map.
+  const map = new maplibregl.Map({
+    // [EXPLICAÇÃO] Indica onde o mapa deve aparecer.
+    container: 'map',
+    // [EXPLICAÇÃO] AJUSTE MAPA: estilo público OpenFreeMap Liberty que substituiu tiles OSM bloqueados.
+    style: 'https://tiles.openfreemap.org/styles/liberty',
+    // [EXPLICAÇÃO] Centraliza provisoriamente na POSICAO_INICIAL.
+    center: POSICAO_INICIAL,
+    // [EXPLICAÇÃO] AJUSTE ZOOM: nível inicial 16; aumentar aproxima mais.
+    zoom: 16
+  });
+  // [EXPLICAÇÃO] Adiciona botões de zoom, sem bússola, no canto superior direito.
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-right');
+
+  // [EXPLICAÇÃO] Guarda a referência ao marcador criado quando houver coordenada válida.
+  let marcador = null;
+  // [EXPLICAÇÃO] Controla centralização automática somente no primeiro ponto válido.
+  let primeiraCoordenada = true;
+  // [EXPLICAÇÃO] Guarda [longitude, latitude] da última localização recebida.
+  let ultimaCoordenada = null;
+  // [EXPLICAÇÃO] Impede que duas requisições ao Firebase aconteçam ao mesmo tempo.
+  let requisicaoEmAndamento = false;
+  // [EXPLICAÇÃO] Reserva última estrutura de dados recebida para futura ampliação da página.
+  let ultimoDado = null;
+
+  // [EXPLICAÇÃO] FUNÇÃO status(): muda a cor do indicador e a mensagem de estado do equipamento.
+  function status(tipo, texto, detalhe) {
+    // [EXPLICAÇÃO] Atualiza classe CSS para online, semgps ou offline.
+    $('statusBox').className = 'main-status ' + tipo;
+    // [EXPLICAÇÃO] Escreve o texto principal no painel.
+    $('statusText').textContent = texto;
+    // [EXPLICAÇÃO] Escreve a explicação abaixo do status.
+    $('statusHint').textContent = detalhe;
+  }
+  // [EXPLICAÇÃO] FUNÇÃO colorir(): exibe texto com classe CSS da cor solicitada.
+  function colorir(id, texto, classe = '') {
+    // [EXPLICAÇÃO] Obtém o elemento de tela pelo id fornecido.
+    const el = $(id);
+    // [EXPLICAÇÃO] Substitui o valor mostrado ao usuário.
+    el.textContent = texto;
+    // [EXPLICAÇÃO] Substitui sua classe por green, amber ou red, conforme avaliação.
+    el.className = classe;
+  }
+  // [EXPLICAÇÃO] FUNÇÃO satCor(): devolve classe de cor para contagem de satélites.
+  function satCor(n) {
+    // [EXPLICAÇÃO] Até dois satélites recebem vermelho.
+    if (n <= 2) return 'red';
+    // [EXPLICAÇÃO] Três ou quatro satélites recebem amarelo.
+    if (n <= 4) return 'amber';
+    // [EXPLICAÇÃO] Cinco ou mais satélites recebem verde.
+    return 'green';
+  }
+  // [EXPLICAÇÃO] FUNÇÃO qualidadeCSQ(): transforma valor celular em classificação e dBm aproximados.
+  function qualidadeCSQ(csq) {
+    // [EXPLICAÇÃO] Se CSQ não está entre 0 e 31, informa que não há leitura útil.
+    if (!Number.isFinite(csq) || csq < 0 || csq > 31) return {texto:'Sem leitura',classe:''};
+    // [EXPLICAÇÃO] Conversão indicativa CSQ → dBm = -113 + 2 × CSQ.
+    const dbm = -113 + 2 * csq;
+    // [EXPLICAÇÃO] Assume sinal forte por padrão, mudando a classificação nos limiares seguintes.
+    let classe = 'green', qualidade = 'Muito bom';
+    // [EXPLICAÇÃO] CSQ até 7: classifica como muito fraco e usa vermelho.
+    if (csq <= 7) { classe='red'; qualidade='Muito fraco'; }
+    // [EXPLICAÇÃO] CSQ de 8 a 12: fraco, cor âmbar.
+    else if (csq <= 12) { classe='amber'; qualidade='Fraco'; }
+    // [EXPLICAÇÃO] CSQ de 13 a 18: bom.
+    else if (csq <= 18) { qualidade='Bom'; }
+    // [EXPLICAÇÃO] Retorna legenda completa com classe de cor.
+    return { texto:`${qualidade} (${dbm} dBm)`, classe };
+  }
+  // [EXPLICAÇÃO] FUNÇÃO instanteMs(): recupera timestamp do Firebase em milissegundos.
+  function instanteMs(d) {
+    // Timestamp do SERVIDOR do Firebase em milissegundos.
+    // [EXPLICAÇÃO] Lê ultima_atualizacao, enviada como timestamp do servidor.
+    const t = Number(d.ultima_atualizacao);
+    // [EXPLICAÇÃO] Valida que existe um número compatível com timestamp moderno em ms.
+    if (Number.isFinite(t) && t > 1000000000000) return t;
+    // Compatibilidade com firmware mais antigo, epoch em segundos.
+    // [EXPLICAÇÃO] Alternativa de compatibilidade: lê ultima_atualizacao_epoch de versões antigas.
+    const e = Number(d.ultima_atualizacao_epoch);
+    // [EXPLICAÇÃO] Converte segundos Unix em milissegundos quando necessário.
+    if (Number.isFinite(e) && e > 1000000000) return e * 1000;
+    // [EXPLICAÇÃO] Sem horário válido, devolve zero e o site tratará dispositivo como offline.
+    return 0;
+  }
+  // [EXPLICAÇÃO] FUNÇÃO valido(): só aceita latitude/longitude dentro dos limites físicos e não (0,0).
+  function valido(lat, lng) {
+    // [EXPLICAÇÃO] Confirma que latitude e longitude são números finitos.
+    return Number.isFinite(lat) && Number.isFinite(lng) &&
+      // [EXPLICAÇÃO] Confere limites e bloqueia a falsa posição 0°N, 0°E.
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+  }
+  // [EXPLICAÇÃO] FUNÇÃO formatarHorario(): mostra timestamp no formato brasileiro.
+  function formatarHorario(t) {
+    // [EXPLICAÇÃO] AJUSTE FUSO: usa America/Sao_Paulo no painel (aqui é horário civil fixado).
+    return t ? new Date(t).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo'}) : '--';
+  }
+  // [EXPLICAÇÃO] FUNÇÃO centralizar(): volta a câmera para o marcador ao clicar no botão.
+  function centralizar() {
+    // [EXPLICAÇÃO] Faz movimento suave ao último ponto, sem diminuir zoom abaixo de 15.
+    if (ultimaCoordenada) map.easeTo({center:ultimaCoordenada, zoom:Math.max(15,map.getZoom()), duration:700});
+  }
+  // [EXPLICAÇÃO] Liga o botão Centralizar à função anterior.
+  $('centralizar').addEventListener('click', centralizar);
+
+  // [EXPLICAÇÃO] FUNÇÃO atualizar(): processa um objeto /gps e atualiza todos os indicadores.
+  function atualizar(d) {
+    // [EXPLICAÇÃO] Registra o último objeto recebido para uso futuro.
+    ultimoDado = d;
+    // [EXPLICAÇÃO] Obtém data/hora da atualização a partir do campo Firebase.
+    const atualizadoEm = instanteMs(d);
+    // [EXPLICAÇÃO] Calcula idade do último dado em relação ao relógio do navegador.
+    const idade = Date.now() - atualizadoEm;
+    // [EXPLICAÇÃO] Marca online somente se timestamp existe, não está muito no futuro e não passou de 45 s.
+    const online = atualizadoEm > 0 && idade >= -60000 && idade <= OFFLINE_APOS_MS;
+    // [EXPLICAÇÃO] Indica fix válido somente quando gps_fix === true no JSON.
+    const fix = d.gps_fix === true;
+    // [EXPLICAÇÃO] Lê o estado da sessão 4G publicado no banco.
+    const conectado = d.internet_4g === true;
+
+    // [EXPLICAÇÃO] Ausência de telemetria recente produz status offline.
+    if (!online) status('offline', 'Offline', 'Sem telemetria recente do dispositivo.');
+    // [EXPLICAÇÃO] Telemetria recente sem fix exibe Online • Sem fix GNSS.
+    else if (!fix) status('semgps', 'Online • Sem fix GNSS', 'O ESP32 está enviando dados, mas o GNSS não tem posição nova.');
+    // [EXPLICAÇÃO] Telemetria recente com fix exibe Online.
+    else status('online', 'Online', 'GNSS com fix e telemetria recebida.');
+
+    // [EXPLICAÇÃO] Converte velocidade_kmh em número.
+    const vel = Number(d.velocidade_kmh);
+    // [EXPLICAÇÃO] Converte altitude em número.
+    const alt = Number(d.altitude);
+    // [EXPLICAÇÃO] Exibe velocidade com uma casa decimal ou -- se inválida.
+    $('vel').textContent = Number.isFinite(vel) ? vel.toFixed(1) : '--';
+    // [EXPLICAÇÃO] Exibe altitude em metros ou -- se inválida.
+    $('altitude').textContent = Number.isFinite(alt) ? alt.toFixed(1) + ' m' : '--';
+
+    // [EXPLICAÇÃO] Se latitude veio como null, usa NaN para impedir posição falsa.
+    const lat = d.latitude == null ? NaN : Number(d.latitude);
+    // [EXPLICAÇÃO] Se longitude veio como null, usa NaN para impedir posição falsa.
+    const lng = d.longitude == null ? NaN : Number(d.longitude);
+    // [EXPLICAÇÃO] Confere se o par de coordenadas é fisicamente válido.
+    const temPosicao = valido(lat,lng);
+    // [EXPLICAÇÃO] Se válido, atualiza coordenadas, marcador, botão Maps e informação de posição.
+    if (temPosicao) {
+      // [EXPLICAÇÃO] Mostra latitude em seis casas decimais.
+      $('lat').textContent = lat.toFixed(6);
+      // [EXPLICAÇÃO] Mostra longitude em seis casas decimais.
+      $('lng').textContent = lng.toFixed(6);
+      // [EXPLICAÇÃO] Quando fix é falso mas há coordenada, mostra Última conhecida em âmbar.
+      colorir('origemPos', fix ? 'Atual' : 'Última conhecida', fix ? 'green' : 'amber');
+      // [EXPLICAÇÃO] MapLibre espera localização como [longitude,latitude]; inverte ordem do JSON.
+      ultimaCoordenada = [lng,lat];
+      // [EXPLICAÇÃO] Na primeira posição válida, ainda não existe marcador.
+      if (!marcador) {
+        // [EXPLICAÇÃO] Cria o marcador escuro no mapa.
+        marcador = new maplibregl.Marker({color:'#101828'})
+          // [EXPLICAÇÃO] Posiciona o marcador nas coordenadas validadas.
+          .setLngLat(ultimaCoordenada)
+          // [EXPLICAÇÃO] Acrescenta popup Tachyon Atlas ao clicar no marcador.
+          .setPopup(new maplibregl.Popup({offset:25}).setText('Tachyon Atlas'))
+          // [EXPLICAÇÃO] Coloca marcador no mapa.
+          .addTo(map);
+      // [EXPLICAÇÃO] Se marcador já existe, reaproveita-o.
+      } else {
+        // [EXPLICAÇÃO] Move o marcador existente sem recriar objeto a cada consulta.
+        marcador.setLngLat(ultimaCoordenada);
+      }
+      // [EXPLICAÇÃO] Apenas na primeira posição válida centraliza automaticamente.
+      if (primeiraCoordenada) { primeiraCoordenada=false; centralizar(); }
+      // [EXPLICAÇÃO] Constrói URL do Google Maps usando latitude e longitude.
+      const maps = 'https://www.google.com/maps?q=' + encodeURIComponent(lat.toFixed(7)+','+lng.toFixed(7));
+      // [EXPLICAÇÃO] Aponta o botão para a URL calculada.
+      $('mapsButton').href = maps;
+      // [EXPLICAÇÃO] Habilita o botão agora que existe localização.
+      $('mapsButton').classList.remove('disabled');
+    // [EXPLICAÇÃO] Caso não exista localização válida, evita marcador em (0,0).
+    } else {
+      // [EXPLICAÇÃO] Mostra -- para coordenadas indisponíveis.
+      $('lat').textContent = '--'; $('lng').textContent = '--';
+      // [EXPLICAÇÃO] Exibe Aguardando fix enquanto nunca houve posição.
+      $('origemPos').textContent = 'Aguardando fix';
+      // [EXPLICAÇÃO] Desabilita o botão do Google Maps sem coordenada.
+      $('mapsButton').classList.add('disabled');
+    }
+
+    // [EXPLICAÇÃO] Coloriza indicador de fix considerando se os dados estão online.
+    colorir('fix', online ? (fix ? 'FIX' : 'SEM FIX') : 'SEM DADOS', online && fix ? 'green' : 'amber');
+    // [EXPLICAÇÃO] Converte satelites para número; usa zero se campo faltar.
+    const sats = Number(d.satelites ?? 0);
+    // [EXPLICAÇÃO] Exibe total de satélites com cores graduais.
+    colorir('sats', Number.isFinite(sats) ? String(sats) : '--', satCor(sats));
+    // [EXPLICAÇÃO] Monta trio GPS / GLONASS / BeiDou publicado pelo firmware.
+    $('constelacoes').textContent = `${d.satelites_gps ?? 0} / ${d.satelites_glonass ?? 0} / ${d.satelites_beidou ?? 0}`;
+    // [EXPLICAÇÃO] Converte HDOP para número.
+    const hdop = Number(d.hdop);
+    // [EXPLICAÇÃO] Mostra HDOP, se positivo; caso contrário --.
+    colorir('hdop', Number.isFinite(hdop) && hdop > 0 ? hdop.toFixed(1) : '--',
+      // [EXPLICAÇÃO] Aplica classe verde/âmbar/vermelho conforme limiares 1.5 e 3.
+      hdop > 0 ? (hdop <= 1.5 ? 'green' : hdop <= 3 ? 'amber' : 'red') : '');
+
+    // [EXPLICAÇÃO] Indica internet 4G como online/offline considerando validade da telemetria.
+    colorir('internet', !online ? 'Sem telemetria' : (conectado ? 'Online' : 'Offline'), online && conectado ? 'green' : 'red');
+    // [EXPLICAÇÃO] Recebe CSQ ou o valor 99, padrão para indisponibilidade.
+    const csq = Number(d.sinal_4g_csq ?? 99);
+    // [EXPLICAÇÃO] Calcula classificação aproximada do sinal celular.
+    const q = qualidadeCSQ(csq);
+    // [EXPLICAÇÃO] Mostra qualidade textual/dBm.
+    colorir('sinal', q.texto, q.classe);
+    // [EXPLICAÇÃO] Mostra valor bruto CSQ de 0 a 31.
+    $('csq').textContent = csq === 99 ? '--' : csq + ' / 31';
+
+    // [EXPLICAÇÃO] Lê opto_ligado/lanterna_ligada: true significa sinal PC817 ON.
+    const opto = d.opto_ligado === true || d.lanterna_ligada === true;
+    // [EXPLICAÇÃO] Muda o texto visual para LIGADA ou DESLIGADA e a classe de cor.
+    colorir('sensor', opto ? 'LIGADA • 12 V detectados' : 'DESLIGADA', opto ? 'red' : 'green');
+    // [EXPLICAÇÃO] Lê o estado do SMS automático, com valor padrão AGUARDANDO.
+    const sms = String(d.sms_status ?? 'AGUARDANDO');
+
+    // ===== OPCIONAL 2o PC817 | PASSO 2: exibir campo opcional =====
+    // const opto2 = d.opto2_ligado === true;  // Le novo estado, se foi publicado.
+    // colorir('sensor2', opto2 ? 'LIGADO' : 'DESLIGADO', opto2 ? 'red' : 'green');
+    // ATENCAO: ative tambem o HTML com id sensor2, senao colorir() falha.
+
+    // [EXPLICAÇÃO] Converte underscores (AGUARDANDO_8S) em espaços para exibição.
+    $('sms').textContent = sms.replaceAll('_',' ');
+    // [EXPLICAÇÃO] Exibe horário da última atualização segundo timestamp do Firebase.
+    $('ultima').textContent = formatarHorario(atualizadoEm);
+  }
+
+  // [EXPLICAÇÃO] FUNÇÃO buscar(): consulta /gps.json pelo navegador, sem enviar comando ao ESP32.
+  async function buscar() {
+    // [EXPLICAÇÃO] Impede uma nova busca se outra ainda estiver em andamento.
+    if (requisicaoEmAndamento) return;
+    // [EXPLICAÇÃO] Marca a requisição atual como ativa.
+    requisicaoEmAndamento = true;
+    // [EXPLICAÇÃO] Processa uma informação recebida ou atualiza uma variável da página.
+    try {
+      // [EXPLICAÇÃO] Fetch GET com cache desativado e parâmetro variável para dados recentes.
+      const r = await fetch(FIREBASE + '?_=' + Date.now(), {cache:'no-store'});
+      // [EXPLICAÇÃO] Respostas HTTP diferentes de 2xx são tratadas como erro.
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      // [EXPLICAÇÃO] Converte o corpo da resposta JSON para objeto JavaScript.
+      const dados = await r.json();
+      // [EXPLICAÇÃO] Verifica se Firebase devolveu um objeto utilizável.
+      if (!dados || typeof dados !== 'object') {
+        // [EXPLICAÇÃO] Se /gps está vazio, exibe estado offline e motivo.
+        status('offline','Offline','O caminho /gps do Firebase está vazio.');
+      // [EXPLICAÇÃO] Caso haja objeto, chama atualizar() para renderizar todos os campos.
+      } else atualizar(dados);
+    } catch (err) {
+      // [EXPLICAÇÃO] Imprime o erro no console de desenvolvimento do navegador.
+      console.error('[Tachyon Atlas] Firebase:', err);
+      // [EXPLICAÇÃO] Mostra ao usuário que a consulta falhou.
+      status('offline','Falha de consulta','Não foi possível consultar os dados no Firebase.');
+    } finally { requisicaoEmAndamento = false; }
+  }
+  // [EXPLICAÇÃO] Consulta inicial: roda assim que a página abre.
+  buscar();
+  // [EXPLICAÇÃO] AJUSTE DE ATUALIZAÇÃO DO SITE: 3000 ms = consulta a cada 3 s.
+  setInterval(buscar, 3000);
+</script>
+</body>
+</html>
